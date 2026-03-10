@@ -34,4 +34,16 @@ export const errors = {
 
   internal: (message = 'An unexpected error occurred') =>
     new AppError(500, 'INTERNAL_ERROR', message),
+
+  invalidFileType: (allowed: string[]) =>
+    new AppError(422, 'INVALID_FILE_TYPE', `Invalid file type. Allowed: ${allowed.join(', ')}`),
+
+  fileTooLarge: (maxMb: number) =>
+    new AppError(413, 'FILE_TOO_LARGE', `File exceeds maximum size of ${maxMb}MB`),
+
+  driveQuotaExceeded: () =>
+    new AppError(507, 'DRIVE_QUOTA_EXCEEDED', 'Google Drive storage quota exceeded'),
+
+  driveAuthFailed: () =>
+    new AppError(502, 'DRIVE_AUTH_FAILED', 'Google Drive authentication failed — re-link the society Drive account'),
 };

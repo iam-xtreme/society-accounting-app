@@ -4,6 +4,9 @@ import { errors } from '../utils/errors';
 import { ALLOWED_MIME_TYPES } from '@society-app/shared';
 
 const documentRoutes: FastifyPluginAsync = async (fastify) => {
+  // TODO: type storage plugin properly
+  const svc = new DocumentService(fastify.db, fastify.storage as any);
+
   // POST /societies/:societyId/transactions/:txId/documents
   fastify.post<{ Params: { societyId: string; txId: string } }>(
     '/:societyId/transactions/:txId/documents',
@@ -23,8 +26,15 @@ const documentRoutes: FastifyPluginAsync = async (fastify) => {
       );
       if (!txnRow) throw errors.notFound('Transaction', req.params.txId);
 
+      const docCount = await fastify.db.queryOne<{ count: string }>(
+        'SELECT COUNT(*) as count FROM documents WHERE transaction_id = $1',
+        [req.params.txId]
+      );
+      if (parseInt(docCount!.count, 10) >= 10) {
+        return reply.status(422).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Maximum 10 documents per transaction' } });
+      }
+
       const buffer = await data.toBuffer();
-      const svc = new DocumentService(fastify.db, fastify.storage as any);
       const doc = await svc.upload({
         transactionId: req.params.txId,
         societyId: req.params.societyId,
@@ -44,7 +54,6 @@ const documentRoutes: FastifyPluginAsync = async (fastify) => {
     '/:societyId/documents/:docId',
     { preHandler: [fastify.authenticate, fastify.requireSocietyRole(['society_admin', 'auditor'])] },
     async (req, reply) => {
-      const svc = new DocumentService(fastify.db, fastify.storage as any);
       const doc = await svc.getById(req.params.docId, req.params.societyId);
       return reply.send({ success: true, data: doc });
     }
@@ -55,7 +64,6 @@ const documentRoutes: FastifyPluginAsync = async (fastify) => {
     '/:societyId/documents/:docId',
     { preHandler: [fastify.authenticate, fastify.requireSocietyRole(['society_admin'])] },
     async (req, reply) => {
-      const svc = new DocumentService(fastify.db, fastify.storage as any);
       await svc.delete(req.params.docId, req.params.societyId, req.user.id);
       return reply.status(204).send();
     }

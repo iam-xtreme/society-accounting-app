@@ -3,6 +3,8 @@ import { TransactionRepository } from '../repositories/TransactionRepository';
 import { getCurrentPeriod } from '../utils/dates';
 
 const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
+  const repo = new TransactionRepository(fastify.db);
+
   fastify.get<{
     Params: { societyId: string };
     Querystring: { period?: string; dateFrom?: string; dateTo?: string };
@@ -13,8 +15,6 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
       const { societyId } = request.params;
       const { period = 'current_month', dateFrom, dateTo } = request.query;
       const { from, to } = getCurrentPeriod(period, dateFrom, dateTo);
-
-      const repo = new TransactionRepository(fastify.db);
 
       const [totals, incomeByCategory, expenseByCategory, recentResult] = await Promise.all([
         repo.sumByType(societyId, from, to),

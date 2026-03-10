@@ -4,12 +4,14 @@ import { DriveService } from '../services/DriveService';
 import { errors } from '../utils/errors';
 
 const societyRoutes: FastifyPluginAsync = async (fastify) => {
+  const repo = new SocietyRepository(fastify.db);
+  const driveSvc = new DriveService(fastify.db, fastify.storage as any);
+
   // POST /societies — App Admin creates a society
   fastify.post<{ Body: { name: string; registrationNumber?: string; address?: string } }>(
     '/',
     { preHandler: [fastify.authenticate, fastify.requireAppAdmin] },
     async (req, reply) => {
-      const repo = new SocietyRepository(fastify.db);
       const society = await repo.create(req.body);
       return reply.status(201).send({ success: true, data: society });
     }
@@ -20,7 +22,6 @@ const societyRoutes: FastifyPluginAsync = async (fastify) => {
     '/:societyId',
     { preHandler: [fastify.authenticate, fastify.requireSocietyRole(['society_admin', 'member', 'auditor'])] },
     async (req, reply) => {
-      const repo = new SocietyRepository(fastify.db);
       const society = await repo.findById(req.params.societyId);
       if (!society) throw errors.notFound('Society', req.params.societyId);
       return reply.send({ success: true, data: society });
@@ -32,7 +33,6 @@ const societyRoutes: FastifyPluginAsync = async (fastify) => {
     '/:societyId',
     { preHandler: [fastify.authenticate, fastify.requireSocietyRole(['society_admin'])] },
     async (req, reply) => {
-      const repo = new SocietyRepository(fastify.db);
       const society = await repo.update(req.params.societyId, req.body);
       if (!society) throw errors.notFound('Society', req.params.societyId);
       return reply.send({ success: true, data: society });
@@ -44,7 +44,6 @@ const societyRoutes: FastifyPluginAsync = async (fastify) => {
     '/:societyId/drive/auth-url',
     { preHandler: [fastify.authenticate, fastify.requireSocietyRole(['society_admin'])] },
     async (req, reply) => {
-      const driveSvc = new DriveService(fastify.db, fastify.storage as any);
       const url = driveSvc.getDriveAuthUrl(req.params.societyId);
       return reply.send({ success: true, data: { url } });
     }
@@ -55,7 +54,6 @@ const societyRoutes: FastifyPluginAsync = async (fastify) => {
     '/:societyId/drive/callback',
     { preHandler: [fastify.authenticate, fastify.requireSocietyRole(['society_admin'])] },
     async (req, reply) => {
-      const driveSvc = new DriveService(fastify.db, fastify.storage as any);
       await driveSvc.linkDrive(req.params.societyId, req.body.code);
       return reply.send({ success: true, data: { message: 'Google Drive linked successfully' } });
     }

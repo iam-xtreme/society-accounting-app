@@ -20,6 +20,7 @@ import societyRoutes from './routes/societies';
 import memberRoutes from './routes/members';
 import documentRoutes from './routes/documents';
 import reportRoutes from './routes/reports';
+import auditRoutes from './routes/audit';
 
 export async function buildApp() {
   const fastify = Fastify({
@@ -65,6 +66,7 @@ export async function buildApp() {
   await fastify.register(memberRoutes, { prefix: '/api/v1/societies' });
   await fastify.register(documentRoutes, { prefix: '/api/v1/societies' });
   await fastify.register(reportRoutes, { prefix: '/api/v1/societies' });
+  await fastify.register(auditRoutes, { prefix: '/api/v1/audit-logs' });
 
   // Error handler
   fastify.setErrorHandler((error, _request, reply) => {

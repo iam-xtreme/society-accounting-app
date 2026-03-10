@@ -54,13 +54,14 @@ export class TransactionService {
              file.filename, file.mimetype, userId]
           );
         } catch (err) {
-          this.logger.error({ err, txnId: txn.id }, 'Drive upload failed — transaction saved without attachment');
+          this.logger.error({ err, txnId: txn.id }, 'Drive upload failed — rolling back transaction');
+          throw err;
         }
       }
 
       await this.audit.log({
         societyId, userId, action: 'CREATE', entityType: 'transaction',
-        entityId: txn.id, newValues: dto as any, ipAddress,
+        entityId: txn.id, newValues: dto as Record<string, unknown>, ipAddress,
       }, trx);
 
       return txn;
@@ -78,10 +79,10 @@ export class TransactionService {
     if (!existing) throw errors.notFound('Transaction', id);
 
     const updated = await this.db.transaction(async (trx) => {
-      const result = await this.repo.update(id, societyId, dto as any, trx);
+      const result = await this.repo.update(id, societyId, dto as Record<string, unknown>, trx);
       await this.audit.log({
         societyId, userId, action: 'UPDATE', entityType: 'transaction',
-        entityId: id, oldValues: existing as any, newValues: dto as any, ipAddress,
+        entityId: id, oldValues: existing as Record<string, unknown>, newValues: dto as Record<string, unknown>, ipAddress,
       }, trx);
       return result!;
     });
@@ -97,7 +98,7 @@ export class TransactionService {
       await this.repo.softDelete(id, societyId, trx);
       await this.audit.log({
         societyId, userId, action: 'DELETE', entityType: 'transaction',
-        entityId: id, oldValues: existing as any, ipAddress,
+        entityId: id, oldValues: existing as Record<string, unknown>, ipAddress,
       }, trx);
     });
   }

@@ -5,7 +5,11 @@
   import { goto } from '$app/navigation';
 
   async function logout() {
-    await authApi.logout().catch(() => {});
+    try {
+      await authApi.logout();
+    } catch {
+      // Server logout failed (session may already be expired) — clear client state anyway
+    }
     authStore.clear();
     societyStore.clear();
     await goto('/login');

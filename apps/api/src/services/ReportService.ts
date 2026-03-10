@@ -129,8 +129,8 @@ export class ReportService {
     });
   }
 
-  async list(societyId: string): Promise<Report[]> {
-    return this.reportRepo.list(societyId);
+  async list(societyId: string, opts?: { page?: number; limit?: number }): Promise<{ data: Report[]; total: number }> {
+    return this.reportRepo.list(societyId, opts);
   }
 
   async getById(id: string, societyId: string): Promise<Report> {

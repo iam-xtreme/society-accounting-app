@@ -9,6 +9,7 @@ import { UserRepository } from '../repositories/UserRepository';
 import { SessionRepository } from '../repositories/SessionRepository';
 import { errors } from '../utils/errors';
 import type { AppConfig } from '../config';
+import { AuditService } from './AuditService';
 
 export interface TokenPair {
   accessToken: string;
@@ -20,6 +21,7 @@ export class AuthService {
   private oauth2Client: OAuth2Client;
   private userRepo: UserRepository;
   private sessionRepo: SessionRepository;
+  private audit: AuditService;
 
   constructor(private db: IDbAdapter, private config: AppConfig) {
     this.oauth2Client = new OAuth2Client(
@@ -29,6 +31,7 @@ export class AuthService {
     );
     this.userRepo = new UserRepository(db);
     this.sessionRepo = new SessionRepository(db);
+    this.audit = new AuditService(db);
   }
 
   getAuthUrl(): string {
@@ -60,6 +63,7 @@ export class AuthService {
     if (!user.isActive) throw errors.forbidden('Your account has been deactivated');
 
     const tokenPair = await this.issueTokens(user);
+    await this.audit.log({ action: 'CREATE', entityType: 'session', entityId: user.id, userId: user.id, newValues: { method: 'google_oauth' } }).catch(() => {});
     return { user, tokens: tokenPair };
   }
 
@@ -93,23 +97,30 @@ export class AuthService {
     if (!user.isActive) throw errors.forbidden('Your account has been deactivated');
 
     const tokens = await this.issueTokens(user);
+    await this.audit.log({ action: 'CREATE', entityType: 'session', entityId: user.id, userId: user.id, newValues: { method: 'local_password' } }).catch(() => {});
     return { user, tokens };
   }
 
   async refreshTokens(refreshToken: string): Promise<TokenPair> {
-    const session = await this.sessionRepo.findByToken(refreshToken);
-    if (!session) throw errors.unauthorized('Invalid or expired refresh token');
+    return this.db.transaction(async (trx) => {
+      const { createHash } = await import('node:crypto');
+      const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+      const session = await trx.queryOne<{ user_id: string; expires_at: string }>(
+        `DELETE FROM sessions WHERE token_hash = $1 AND expires_at > NOW() RETURNING user_id, expires_at`,
+        [tokenHash]
+      );
+      if (!session) throw errors.unauthorized('Invalid or expired refresh token');
 
-    const user = await this.userRepo.findById(session.user_id);
-    if (!user || !user.isActive) throw errors.unauthorized('User not found or inactive');
+      const user = await this.userRepo.findById(session.user_id);
+      if (!user || !user.isActive) throw errors.unauthorized('User not found or inactive');
 
-    // Rotate: delete old session, issue new pair
-    await this.sessionRepo.deleteByToken(refreshToken);
-    return this.issueTokens(user);
+      return this.issueTokens(user);
+    });
   }
 
   async logout(refreshToken: string): Promise<void> {
     await this.sessionRepo.deleteByToken(refreshToken);
+    await this.audit.log({ action: 'DELETE', entityType: 'session', entityId: 'logout' }).catch(() => {});
   }
 
   async getMe(userId: string): Promise<AuthResponse> {

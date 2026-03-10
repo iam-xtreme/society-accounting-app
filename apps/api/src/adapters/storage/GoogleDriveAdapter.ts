@@ -9,6 +9,8 @@ import { config } from '../../config';
 export class GoogleDriveAdapter implements IStorageAdapter {
   constructor(private readonly db: IDbAdapter) {}
 
+  private folderCache = new Map<string, string>();
+
   private async getDriveClient(societyId: string): Promise<drive_v3.Drive> {
     const row = await this.db.queryOne<{ google_drive_refresh_token_encrypted: string | null }>(
       'SELECT google_drive_refresh_token_encrypted FROM societies WHERE id = $1',
@@ -36,8 +38,17 @@ export class GoogleDriveAdapter implements IStorageAdapter {
         fields: 'id,webViewLink,webContentLink',
       });
       return { fileId: data.id!, webViewLink: data.webViewLink!, webContentLink: data.webContentLink ?? undefined };
-    } catch (err: any) {
-      throw errors.driveUploadFailed(err.message);
+    } catch (err: unknown) {
+      const gErr = err as { code?: number; errors?: Array<{ reason?: string }> };
+      const reason = gErr?.errors?.[0]?.reason;
+      if (reason === 'storageQuotaExceeded' || reason === 'teamDriveFileLimitExceeded') {
+        throw errors.driveQuotaExceeded();
+      }
+      if (gErr?.code === 401 || reason === 'authError') {
+        throw errors.driveAuthFailed();
+      }
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      throw errors.driveUploadFailed(message);
     }
   }
 
@@ -48,20 +59,27 @@ export class GoogleDriveAdapter implements IStorageAdapter {
     return data.webViewLink ?? `https://drive.google.com/file/d/${fileId}/view`;
   }
 
-  async deleteFile(fileId: string, societyId?: string): Promise<void> {
-    if (!societyId) return;
+  async deleteFile(fileId: string, societyId: string): Promise<void> {
     const drive = await this.getDriveClient(societyId);
     await drive.files.delete({ fileId }).catch(() => { /* ignore if already deleted */ });
   }
 
   async createFolder(name: string, parentFolderId?: string, societyId?: string): Promise<FolderResult> {
     if (!societyId) return { folderId: '' };
+    const cacheKey = `${societyId}:${parentFolderId ?? 'root'}:${name}`;
+    const cached = this.folderCache.get(cacheKey);
+    if (cached) return { folderId: cached };
+
     const drive = await this.getDriveClient(societyId);
 
-    // Check if folder already exists
-    const q = `name = '${name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false${parentFolderId ? ` and '${parentFolderId}' in parents` : ''}`;
+    const safeName = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const q = `name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false${parentFolderId ? ` and '${parentFolderId}' in parents` : ''}`;
     const { data: existing } = await drive.files.list({ q, fields: 'files(id)', pageSize: 1 });
-    if (existing.files?.length) return { folderId: existing.files[0].id! };
+    if (existing.files?.length) {
+      const folderId = existing.files[0].id!;
+      this.folderCache.set(cacheKey, folderId);
+      return { folderId };
+    }
 
     const { data } = await drive.files.create({
       requestBody: {
@@ -71,7 +89,9 @@ export class GoogleDriveAdapter implements IStorageAdapter {
       },
       fields: 'id',
     });
-    return { folderId: data.id! };
+    const folderId = data.id!;
+    this.folderCache.set(cacheKey, folderId);
+    return { folderId };
   }
 
   async grantReadAccess(fileId: string, email: string, societyId?: string): Promise<void> {
@@ -80,7 +100,9 @@ export class GoogleDriveAdapter implements IStorageAdapter {
     await drive.permissions.create({
       fileId,
       requestBody: { type: 'user', role: 'reader', emailAddress: email },
-    }).catch(() => { /* ignore permission errors */ });
+    }).catch((err: unknown) => {
+      console.warn('[DriveAdapter] grantReadAccess failed (non-fatal):', err instanceof Error ? err.message : err);
+    });
   }
 
   async healthCheck(): Promise<boolean> {

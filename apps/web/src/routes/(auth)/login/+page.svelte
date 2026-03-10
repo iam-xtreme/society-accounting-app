@@ -19,8 +19,8 @@
     try {
       await authApi.localLogin(email, password);
       goto('/dashboard');
-    } catch (e: any) {
-      error = e.message ?? 'Invalid email or password';
+    } catch (e: unknown) {
+      error = e instanceof Error ? e.message : 'Invalid email or password';
     } finally {
       loading = false;
     }
@@ -53,6 +53,7 @@
       Sign in with Google
     </button>
 
+    {#if import.meta.env.DEV}
     <!-- Divider -->
     <div class="relative">
       <div class="absolute inset-0 flex items-center">
@@ -110,6 +111,7 @@
         <li>auditor@local.test — Auditor</li>
       </ul>
     </details>
+    {/if}
 
     <p class="text-center text-sm text-gray-500">
       Production access is by invitation only.

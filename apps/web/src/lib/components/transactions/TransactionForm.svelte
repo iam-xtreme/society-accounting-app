@@ -43,8 +43,8 @@
       }
       open = false;
       onSaved();
-    } catch (e: any) {
-      toast.error(e.message ?? 'Failed to save transaction');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to save transaction');
     } finally {
       saving = false;
     }

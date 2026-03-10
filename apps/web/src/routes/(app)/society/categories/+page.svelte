@@ -22,8 +22,8 @@
     error = '';
     try {
       categories = await categoriesApi.list($activeSocietyId);
-    } catch (e: any) {
-      error = e.message ?? 'Failed to load categories.';
+    } catch (e: unknown) {
+      error = e instanceof Error ? e.message : 'Failed to load categories.';
     } finally {
       loading = false;
     }
@@ -39,8 +39,8 @@
       addType = 'expense';
       showAddForm = false;
       await load();
-    } catch (e: any) {
-      toast.error(e.message ?? 'Failed to create category');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to create category');
     } finally {
       adding = false;
     }
@@ -59,8 +59,8 @@
       toast.success('Category updated');
       editingId = null;
       await load();
-    } catch (e: any) {
-      toast.error(e.message ?? 'Failed to update category');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to update category');
     } finally {
       saving = false;
     }
@@ -72,12 +72,11 @@
       await categoriesApi.delete($activeSocietyId, catId);
       toast.success('Category deleted');
       await load();
-    } catch (e: any) {
-      toast.error(e.message ?? 'Failed to delete category');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to delete category');
     }
   }
 
-  $: $activeSocietyId, load();
   afterNavigate(() => load());
 
   $: incomeCategories = categories.filter(c => c.type === 'income');

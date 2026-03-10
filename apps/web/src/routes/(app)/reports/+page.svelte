@@ -24,7 +24,6 @@
     cash_flow: 'Cash Flow Statement',
   };
 
-  $: $activeSocietyId, load();
   afterNavigate(() => load());
 </script>
 
@@ -44,7 +43,11 @@
   </div>
 
   {#if loading}
-    <p class="text-center py-12 text-gray-500 text-sm">Loading…</p>
+    <div class="space-y-3 animate-pulse">
+      {#each [1,2,3] as _}
+        <div class="h-20 bg-gray-200 rounded-xl"></div>
+      {/each}
+    </div>
   {:else if reports.length === 0}
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center">
       <p class="text-gray-500 text-sm">No reports generated yet.</p>

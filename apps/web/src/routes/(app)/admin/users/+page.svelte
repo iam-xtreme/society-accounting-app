@@ -26,8 +26,8 @@
       });
       users = res.data;
       total = res.pagination.total;
-    } catch (e: any) {
-      error = e.message ?? 'Failed to load users.';
+    } catch (e: unknown) {
+      error = e instanceof Error ? e.message : 'Failed to load users.';
     } finally {
       loading = false;
     }
@@ -38,8 +38,8 @@
     try {
       await usersApi.update(user.id, { isActive: !user.isActive });
       await load();
-    } catch (e: any) {
-      error = e.message ?? 'Failed to update user status.';
+    } catch (e: unknown) {
+      error = e instanceof Error ? e.message : 'Failed to update user status.';
     } finally {
       togglingId = null;
     }
@@ -100,7 +100,11 @@
   <!-- Table -->
   <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
     {#if loading}
-      <p class="p-8 text-center text-gray-500 text-sm">Loading…</p>
+      <div class="p-8 space-y-3 animate-pulse">
+        {#each [1,2,3,4,5] as _}
+          <div class="h-12 bg-gray-200 rounded-lg"></div>
+        {/each}
+      </div>
     {:else if users.length === 0}
       <p class="p-8 text-center text-gray-500 text-sm">No users found.</p>
     {:else}
@@ -146,7 +150,7 @@
                 {/if}
               </td>
               <td class="px-5 py-3 text-gray-500 whitespace-nowrap">
-                {new Date(user.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                {new Date(user.createdAt).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}
               </td>
               <td class="px-5 py-3 text-right">
                 <button

@@ -27,23 +27,12 @@ const configSchema = z.object({
 
 export type AppConfig = z.infer<typeof configSchema>;
 
-let _config: AppConfig;
-
-export function getConfig(): AppConfig {
-  if (!_config) {
-    const result = configSchema.safeParse(process.env);
-    if (!result.success) {
-      console.error('Invalid configuration:');
-      console.error(result.error.format());
-      process.exit(1);
-    }
-    _config = result.data;
-  }
-  return _config;
+// Validate eagerly at module load — crash fast on misconfiguration
+const result = configSchema.safeParse(process.env);
+if (!result.success) {
+  console.error('[config] Invalid environment configuration:');
+  console.error(result.error.format());
+  process.exit(1);
 }
 
-export const config = new Proxy({} as AppConfig, {
-  get(_target, prop) {
-    return getConfig()[prop as keyof AppConfig];
-  },
-});
+export const config: AppConfig = result.data;

@@ -36,8 +36,8 @@
     error = '';
     try {
       members = await membersApi.list($activeSocietyId) as Member[];
-    } catch (e: any) {
-      error = e.message ?? 'Failed to load members.';
+    } catch (e: unknown) {
+      error = e instanceof Error ? e.message : 'Failed to load members.';
     } finally {
       loading = false;
     }
@@ -53,8 +53,8 @@
       addRole = 'member';
       showAddForm = false;
       await load();
-    } catch (e: any) {
-      toast.error(e.message ?? 'Failed to add member');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to add member');
     } finally {
       adding = false;
     }
@@ -67,8 +67,8 @@
       await membersApi.updateRole($activeSocietyId, userId, role);
       toast.success('Role updated');
       await load();
-    } catch (e: any) {
-      toast.error(e.message ?? 'Failed to update role');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to update role');
     } finally {
       updatingId = null;
     }
@@ -81,14 +81,13 @@
       await membersApi.remove($activeSocietyId, userId);
       toast.success('Member removed');
       await load();
-    } catch (e: any) {
-      toast.error(e.message ?? 'Failed to remove member');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to remove member');
     } finally {
       removingId = null;
     }
   }
 
-  $: $activeSocietyId, load();
   afterNavigate(() => load());
 
   const roleLabel: Record<SocietyRole, string> = {
@@ -204,7 +203,7 @@
                 {/if}
               </td>
               <td class="px-5 py-3 text-gray-500 whitespace-nowrap">
-                {new Date(m.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                {new Date(m.createdAt).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}
               </td>
               {#if $isSocietyAdmin}
                 <td class="px-5 py-3 text-right">

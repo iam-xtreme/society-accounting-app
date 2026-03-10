@@ -55,7 +55,6 @@
     }
   }
 
-  $: $activeSocietyId, loadCategories(), load();
   afterNavigate(() => { loadCategories(); load(); });
 </script>
 
@@ -99,7 +98,11 @@
   <!-- Table -->
   <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
     {#if loading}
-      <p class="p-8 text-center text-gray-500 text-sm">Loading…</p>
+      <div class="p-8 space-y-3 animate-pulse">
+        {#each [1,2,3,4,5] as _}
+          <div class="h-12 bg-gray-200 rounded-lg"></div>
+        {/each}
+      </div>
     {:else if transactions.length === 0}
       <p class="p-8 text-center text-gray-500 text-sm">No transactions found.</p>
     {:else}

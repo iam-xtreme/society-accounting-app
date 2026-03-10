@@ -32,11 +32,19 @@ export class ReportRepository {
     return toReport(row!);
   }
 
-  async list(societyId: string): Promise<Report[]> {
-    const rows = await this.db.query<ReportRow>(
-      'SELECT * FROM reports WHERE society_id = $1 ORDER BY created_at DESC', [societyId]
-    );
-    return rows.map(toReport);
+  async list(societyId: string, opts: { page?: number; limit?: number } = {}): Promise<{ data: Report[]; total: number }> {
+    const page = Math.max(1, opts.page ?? 1);
+    const limit = Math.min(100, Math.max(1, opts.limit ?? 25));
+    const offset = (page - 1) * limit;
+
+    const [countRow, rows] = await Promise.all([
+      this.db.queryOne<{ count: string }>('SELECT COUNT(*) as count FROM reports WHERE society_id = $1', [societyId]),
+      this.db.query<ReportRow>(
+        'SELECT * FROM reports WHERE society_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3',
+        [societyId, limit, offset]
+      ),
+    ]);
+    return { data: rows.map(toReport), total: parseInt(countRow!.count, 10) };
   }
 
   async findById(id: string, societyId: string): Promise<Report | null> {

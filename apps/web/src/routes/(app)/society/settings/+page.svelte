@@ -29,8 +29,8 @@
         address: address.trim() || undefined,
       });
       toast.success('Settings saved');
-    } catch (e: any) {
-      toast.error(e.message ?? 'Failed to save settings');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to save settings');
     } finally {
       saving = false;
     }

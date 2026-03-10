@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
+import ms from 'ms';
 import { AuthService } from '../services/AuthService';
 import { config } from '../config';
 import { errors } from '../utils/errors';
@@ -32,8 +33,8 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       const { user, tokens } = await authService.handleCallback(code);
 
       reply
-        .setCookie(ACCESS_COOKIE, tokens.accessToken, { ...COOKIE_OPTS, maxAge: 15 * 60 })
-        .setCookie(REFRESH_COOKIE, tokens.refreshToken, { ...COOKIE_OPTS, maxAge: 7 * 24 * 60 * 60 });
+        .setCookie(ACCESS_COOKIE, tokens.accessToken, { ...COOKIE_OPTS, maxAge: Math.floor(ms(config.JWT_EXPIRES_IN as Parameters<typeof ms>[0]) / 1000) })
+        .setCookie(REFRESH_COOKIE, tokens.refreshToken, { ...COOKIE_OPTS, maxAge: Math.floor(ms(config.REFRESH_TOKEN_EXPIRES_IN as Parameters<typeof ms>[0]) / 1000) });
 
       // Redirect to frontend
       const frontendUrl = config.CORS_ORIGIN;
@@ -44,6 +45,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
   // POST /auth/local/login — dev/test only, password-based login
   fastify.post<{ Body: { email: string; password: string } }>(
     '/local/login',
+    { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
     async (request, reply) => {
       const { email, password } = request.body ?? {};
       if (!email || !password) throw errors.validation({ message: 'email and password are required' });
@@ -51,8 +53,8 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       const { tokens } = await authService.localLogin(email, password);
 
       return reply
-        .setCookie(ACCESS_COOKIE, tokens.accessToken, { ...COOKIE_OPTS, maxAge: 15 * 60 })
-        .setCookie(REFRESH_COOKIE, tokens.refreshToken, { ...COOKIE_OPTS, maxAge: 7 * 24 * 60 * 60 })
+        .setCookie(ACCESS_COOKIE, tokens.accessToken, { ...COOKIE_OPTS, maxAge: Math.floor(ms(config.JWT_EXPIRES_IN as Parameters<typeof ms>[0]) / 1000) })
+        .setCookie(REFRESH_COOKIE, tokens.refreshToken, { ...COOKIE_OPTS, maxAge: Math.floor(ms(config.REFRESH_TOKEN_EXPIRES_IN as Parameters<typeof ms>[0]) / 1000) })
         .send({ success: true, data: { expiresIn: tokens.accessTokenExpiresIn } });
     }
   );
@@ -65,8 +67,8 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     const tokens = await authService.refreshTokens(refreshToken);
 
     return reply
-      .setCookie(ACCESS_COOKIE, tokens.accessToken, { ...COOKIE_OPTS, maxAge: 15 * 60 })
-      .setCookie(REFRESH_COOKIE, tokens.refreshToken, { ...COOKIE_OPTS, maxAge: 7 * 24 * 60 * 60 })
+      .setCookie(ACCESS_COOKIE, tokens.accessToken, { ...COOKIE_OPTS, maxAge: Math.floor(ms(config.JWT_EXPIRES_IN as Parameters<typeof ms>[0]) / 1000) })
+      .setCookie(REFRESH_COOKIE, tokens.refreshToken, { ...COOKIE_OPTS, maxAge: Math.floor(ms(config.REFRESH_TOKEN_EXPIRES_IN as Parameters<typeof ms>[0]) / 1000) })
       .send({ success: true, data: { expiresIn: tokens.accessTokenExpiresIn } });
   });
 

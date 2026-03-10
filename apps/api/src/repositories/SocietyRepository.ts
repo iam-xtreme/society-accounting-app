@@ -18,6 +18,17 @@ function toSociety(row: SocietyRow): Society {
   };
 }
 
+interface MemberRow {
+  id: string;
+  user_id: string;
+  society_id: string;
+  role: string;
+  created_at: string;
+  u_name: string;
+  u_email: string;
+  u_avatar: string | null;
+}
+
 export class SocietyRepository {
   constructor(private db: IDbAdapter) {}
 
@@ -60,18 +71,36 @@ export class SocietyRepository {
     );
   }
 
-  async getMembers(societyId: string): Promise<Array<Omit<UserSocietyRole, 'user' | 'society'> & { user: { id: string; name: string; email: string; avatarUrl: string | null } }>> {
-    const rows = await this.db.query<any>(
-      `SELECT usr.id, usr.user_id, usr.society_id, usr.role, usr.created_at,
-              u.name as u_name, u.email as u_email, u.avatar_url as u_avatar
-       FROM user_society_roles usr JOIN users u ON u.id = usr.user_id
-       WHERE usr.society_id = $1 ORDER BY usr.role, u.name`,
-      [societyId]
-    );
-    return rows.map((r: any) => ({
-      id: r.id, userId: r.user_id, societyId: r.society_id, role: r.role, createdAt: r.created_at,
-      user: { id: r.user_id, name: r.u_name, email: r.u_email, avatarUrl: r.u_avatar },
-    }));
+  async getMembers(
+    societyId: string,
+    opts: { page?: number; limit?: number } = {}
+  ): Promise<{ data: Array<Omit<UserSocietyRole, 'user' | 'society'> & { user: { id: string; name: string; email: string; avatarUrl: string | null } }>; total: number }> {
+    const page = Math.max(1, opts.page ?? 1);
+    const limit = Math.min(100, Math.max(1, opts.limit ?? 50));
+    const offset = (page - 1) * limit;
+
+    const [countRow, rows] = await Promise.all([
+      this.db.queryOne<{ count: string }>(
+        `SELECT COUNT(*) as count FROM user_society_roles WHERE society_id = $1`, [societyId]
+      ),
+      this.db.query<MemberRow>(
+        `SELECT usr.id, usr.user_id, usr.society_id, usr.role, usr.created_at,
+                u.name as u_name, u.email as u_email, u.avatar_url as u_avatar
+         FROM user_society_roles usr JOIN users u ON u.id = usr.user_id
+         WHERE usr.society_id = $1 ORDER BY usr.role, u.name
+         LIMIT $2 OFFSET $3`,
+        [societyId, limit, offset]
+      ),
+    ]);
+
+    return {
+      data: rows.map((r) => ({
+        id: r.id, userId: r.user_id, societyId: r.society_id,
+        role: r.role as SocietyRole, createdAt: r.created_at,
+        user: { id: r.user_id, name: r.u_name, email: r.u_email, avatarUrl: r.u_avatar },
+      })),
+      total: parseInt(countRow!.count, 10),
+    };
   }
 
   async addMember(societyId: string, userId: string, role: SocietyRole): Promise<void> {

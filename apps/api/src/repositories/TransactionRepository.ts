@@ -1,5 +1,5 @@
 import type { IDbAdapter } from '../adapters/db/IDbAdapter';
-import type { Transaction, TransactionFilters, PaginatedResult } from '@society-app/shared';
+import type { Transaction, TransactionFilters, PaginatedResult, TransactionCategory } from '@society-app/shared';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 
 interface TxnRow {
@@ -13,11 +13,11 @@ interface TxnRow {
 function toTransaction(row: TxnRow): Transaction {
   return {
     id: row.id, societyId: row.society_id, createdByUserId: row.created_by_user_id,
-    categoryId: row.category_id, type: row.type as any, amount: row.amount,
+    categoryId: row.category_id, type: row.type as Transaction['type'], amount: row.amount,
     description: row.description, referenceNumber: row.reference_number,
     transactionDate: row.transaction_date, deletedAt: row.deleted_at,
     createdAt: row.created_at, updatedAt: row.updated_at,
-    ...(row.cat_name ? { category: { id: row.category_id!, societyId: row.society_id, name: row.cat_name, type: row.cat_type as any, isActive: true, createdAt: '' } } : {}),
+    ...(row.cat_name ? { category: { id: row.category_id!, societyId: row.society_id, name: row.cat_name, type: row.cat_type as TransactionCategory['type'], isActive: true, createdAt: '' } } : {}),
     ...(row.user_name ? { createdBy: { id: row.created_by_user_id, name: row.user_name, email: row.user_email! } } : {}),
   };
 }

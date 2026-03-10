@@ -25,8 +25,8 @@
     loading = true; error = '';
     try {
       summary = await dashboardApi.get($activeSocietyId, period);
-    } catch (e: any) {
-      error = e.message ?? 'Failed to load dashboard';
+    } catch (e: unknown) {
+      error = e instanceof Error ? e.message : 'Failed to load dashboard';
     } finally {
       loading = false;
     }
@@ -51,7 +51,14 @@
   </div>
 
   {#if loading}
-    <div class="text-center py-12 text-gray-500">Loading…</div>
+    <div class="space-y-4 animate-pulse">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="h-24 bg-gray-200 rounded-xl"></div>
+        <div class="h-24 bg-gray-200 rounded-xl"></div>
+        <div class="h-24 bg-gray-200 rounded-xl"></div>
+      </div>
+      <div class="h-64 bg-gray-200 rounded-xl"></div>
+    </div>
   {:else if error}
     <div class="bg-red-50 text-red-700 rounded-lg p-4 text-sm">{error}</div>
   {:else if summary}
